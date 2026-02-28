@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-900 text-white min-h-screen p-8">
+
+    <div class="max-w-7xl mx-auto space-y-8">
+
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-12">
+            <div>
+                <h1
+                    class="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
+                    Data Pipeline Monitor
+                </h1>
+                <p class="text-gray-400 mt-2">Real-time Ingestion, Transformation & Analytics</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="flex h-3 w-3 relative">
+                    <span
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                </span>
+                <span class="text-sm font-semibold text-green-400">Pipeline Active</span>
+            </div>
+        </header>
+
+        <!-- Search Bar -->
+        <div class="glass-panel p-4 rounded-xl border border-gray-800 mb-8 flex items-center justify-between">
+            <div class="flex items-center space-x-4 w-full">
+                <input type="text" id="city-input" placeholder="Enter city name (e.g., Tokyo, New York, Paris)..."
+                    class="bg-gray-800 text-white px-4 py-2 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-700 transition-all">
+                <button onclick="updateCity()"
+                    class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold transition-all transform hover:scale-105">
+                    Update City
+                </button>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        <div class="glass-panel p-2 rounded-xl border border-gray-800 mb-8">
+            <div id="map" class="w-full h-96 rounded-lg z-0"></div>
+            <p class="text-xs text-center text-gray-500 mt-2">Click anywhere on the map to track weather for that
+                location</p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div
+                class="glass-panel p-6 rounded-2xl border border-gray-800 hover:border-blue-500 transition-all duration-300">
+                <h3 class="text-gray-400 text-sm font-medium uppercase tracking-wider">Avg Temp</h3>
+                <p class="text-3xl font-bold mt-2 text-white" id="avg-temp">--°C</p>
+            </div>
+            <div
+                class="glass-panel p-6 rounded-2xl border border-gray-800 hover:border-purple-500 transition-all duration-300">
+                <h3 class="text-gray-400 text-sm font-medium uppercase tracking-wider">High Temp</h3>
+                <p class="text-3xl font-bold mt-2 text-white" id="max-temp">--°C</p>
+            </div>
+            <div
+                class="glass-panel p-6 rounded-2xl border border-gray-800 hover:border-teal-500 transition-all duration-300">
+                <h3 class="text-gray-400 text-sm font-medium uppercase tracking-wider">Avg Humidity</h3>
+                <p class="text-3xl font-bold mt-2 text-white" id="avg-humidity">--%</p>
+            </div>
+            <div
+                class="glass-panel p-6 rounded-2xl border border-gray-800 hover:border-pink-500 transition-all duration-300">
+                <h3 class="text-gray-400 text-sm font-medium uppercase tracking-wider">Total Records</h3>
+                <p class="text-3xl font-bold mt-2 text-white" id="total-records">0</p>
+            </div>
+        </div>
+
+        <!-- Main Chart Section -->
+        <div class="glass-panel p-6 rounded-2xl border border-gray-800">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-white">Temperature Trends</h2>
+                <div class="text-xs text-gray-400 px-3 py-1 bg-gray-800 rounded-full">Live Updates</div>
+            </div>
+            <div class="relative h-96 w-full">
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Logs Table -->
+        <div class="glass-panel p-6 rounded-2xl border border-gray-800">
+            <h2 class="text-xl font-semibold text-white mb-6">Recent Transformation Logs</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-gray-400 border-b border-gray-800 text-sm">
+                            <th class="py-3 px-4 font-medium">Timestamp</th>
+                            <th class="py-3 px-4 font-medium">City</th>
+                            <th class="py-3 px-4 font-medium">Condition</th>
+                            <th class="py-3 px-4 font-medium">Temp (°C)</th>
+                            <th class="py-3 px-4 font-medium">Humidity (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-body" class="text-sm text-gray-300">
+                        <!-- Data rows injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Chart Initialization
+        const ctx = document.getElementById('tempChart').getContext('2d');
+
+        // Gradient for the chart
+        const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(59, 130, 246, 0.5)'); // Blue start
+        gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)'); // Transparent end
+
+        const tempChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Temperature (°C)',
+                    data: [],
+                    borderColor: '#3b82f6',
+                    backgroundColor: gradient,
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointBackgroundColor: '#1f2937',
+                    pointBorderColor: '#60a5fa',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                        titleColor: '#fff',
+                        bodyColor: '#9ca3af',
+                        borderColor: '#374151',
+                        borderWidth: 1
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false, drawBorder: false },
+                        ticks: { color: '#6b7280' }
+                    },
+                    y: {
+                        grid: { color: '#374151', borderDash: [5, 5] },
+                        ticks: { color: '#6b7280' },
+                        beginAtZero: false
+                    }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    axis: 'x',
+                    intersect: false
+                }
+            }
+        });
+
+        // --- MAP INITIALIZATION ---
+        // Default to roughly center of world or last known location
+        const map = L.map('map').setView([20, 0], 2);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        let currentMarker = null;
+
+        map.on('click', async function (e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+
+            // Move marker
+            if (currentMarker) {
+                map.removeLayer(currentMarker);
+            }
+            currentMarker = L.marker([lat, lng]).addTo(map);
+
+            // Notify User
+            // alert(`Selected Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}\nUpdating pipeline...`);
+
+            // Show loading popup
+            currentMarker.bindPopup("Updating location...").openPopup();
+
+            // Call Backend
+            try {
+                const response = await fetch('/api/update-location', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat: lat, lon: lng })
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    resetDashboard();
+                    // Update popup to confirm
+                    currentMarker.setPopupContent(`<b>Tracking Location</b><br>Lat: ${lat.toFixed(2)}<br>Lon: ${lng.toFixed(2)}`).openPopup();
+
+                    // Clear search input to avoid confusion
+                    document.getElementById('city-input').value = "";
+                }
+            } catch (error) {
+                console.error("Map update error:", error);
+            }
+        });
+
+        function resetDashboard() {
+            tempChart.data.labels = [];
+            tempChart.data.datasets[0].data = [];
+            tempChart.update();
+            document.getElementById('logs-body').innerHTML = '';
+            document.getElementById('avg-temp').innerText = '--°C';
+            document.getElementById('max-temp').innerText = '--°C';
+            document.getElementById('avg-humidity').innerText = '--%';
+            document.getElementById('total-records').innerText = '0';
+        }
+
+
+        async function fetchData() {
+            try {
+                const response = await fetch('/api/data');
+                const data = await response.json();
+
+                // Update Stats
+                if (data.stats) {
+                    document.getElementById('avg-temp').innerText = (data.stats.avg_temp_celsius || '--') + '°C';
+                    document.getElementById('max-temp').innerText = (data.stats.max_temp_celsius || '--') + '°C';
+                    document.getElementById('avg-humidity').innerText = (data.stats.avg_humidity || '--') + '%';
+                    document.getElementById('total-records').innerText = data.stats.total_records || '0';
+                }
+
+                // Update Chart & Logs
+                if (data.history && data.history.length > 0) {
+                    // Update Chart
+                    const labels = data.history.map(record => {
+                        const date = new Date(record.timestamp);
+                        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    });
+                    const temps = data.history.map(record => record.temp_celsius);
+
+                    tempChart.data.labels = labels;
+                    tempChart.data.datasets[0].data = temps;
+                    tempChart.update();
+
+                    // Update Logs Table (Last 5 only)
+                    const logsBody = document.getElementById('logs-body');
+                    logsBody.innerHTML = ''; // Clear existing
+
+                    // Show latest first
+                    [...data.history].reverse().slice(0, 5).forEach(record => {
+                        const row = `
+                            <tr class="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
+                                <td class="py-3 px-4 font-mono text-xs text-gray-500">${record.timestamp}</td>
+                                <td class="py-3 px-4 font-medium text-white">${record.city}</td>
+                                <td class="py-3 px-4 text-gray-300">
+                                    <span class="px-2 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs border border-blue-500/20">
+                                        ${record.condition}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 font-bold text-white">${record.temp_celsius}°C</td>
+                                <td class="py-3 px-4 text-gray-300">${record.humidity}%</td>
+                            </tr>
+                        `;
+                        logsBody.innerHTML += row;
+                    });
+                }
+
+            } catch (error) {
+                console.error("Error fetching data:", error);
+            }
+        }
+
+        // Fetch data every 2 seconds
+        setInterval(fetchData, 2000);
+        fetchData(); // Initial call
+
+        async function updateCity() {
+            const cityInput = document.getElementById('city-input');
+            const city = cityInput.value.trim();
+
+            if (!city) {
+                alert("Please enter a city name.");
+                return;
+            }
+
+            const btn = document.querySelector('button');
+            const originalText = btn.innerText;
+            btn.innerText = "Updating...";
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/update-city', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city: city })
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    resetDashboard();
+
+                    alert(`Pipeline updated to track: ${city}`);
+                    cityInput.value = '';
+                } else {
+                    alert("Error updating city.");
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Failed to connect to backend.");
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+
+
+    </script>
+</body>
+
+</html>
